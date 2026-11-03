@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import { DemoLink } from "@/components/demo/demo-dialog";
-import { CONTACT_EMAIL, withBase } from "@/lib/site";
+import { CONTACT_EMAIL, LIVECHAT_URL, withBase } from "@/lib/site";
 import { Branches } from "@/components/branches";
 
 export function Footer() {
@@ -34,6 +34,7 @@ export function Footer() {
               <li><a href="#industries" className="hover:text-white">{nav("industries")}</a></li>
               <li><a href="#contact" className="hover:text-white">{nav("contact")}</a></li>
               <li className="mt-4 border-t border-white/10 pt-4 text-white/55">{c("email")}: <a href={`mailto:${CONTACT_EMAIL}`} dir="ltr" className="text-white/80 hover:text-white">{CONTACT_EMAIL}</a></li>
+              <li><a href={LIVECHAT_URL} target="_blank" rel="noopener noreferrer" className="text-white/80 hover:text-white">{c("chat")}</a></li>
             </ul>
           </div>
         </div>

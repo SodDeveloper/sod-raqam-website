@@ -1,11 +1,11 @@
 "use client";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Mail, ArrowRight, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+import { Mail, MessageCircle, ArrowRight, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DemoButton } from "@/components/demo/demo-dialog";
 import { Reveal } from "@/components/ui/reveal";
-import { CONTACT_EMAIL, LEAD_ENDPOINT } from "@/lib/site";
+import { CONTACT_EMAIL, LEAD_ENDPOINT, LIVECHAT_URL } from "@/lib/site";
 import { Branches } from "@/components/branches";
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/;
 
@@ -61,6 +61,12 @@ export function Contact() {
                   <Mail className="h-5 w-5 text-indigo-brand" />
                 </span>
                 <span><span className="block text-xs text-midnight/50">{t("email")}</span>{CONTACT_EMAIL}</span>
+              </a>
+              <a href={LIVECHAT_URL} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 text-midnight/80 hover:text-indigo-brand">
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white card-shadow">
+                  <MessageCircle className="h-5 w-5 text-indigo-brand" />
+                </span>
+                <span className="font-medium">{t("chat")}</span>
               </a>
             </div>
             <div className="mt-10 rounded-2xl border border-indigo-brand/10 bg-white/70 p-6 card-shadow">

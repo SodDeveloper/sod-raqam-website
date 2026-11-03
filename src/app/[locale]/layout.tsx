@@ -6,6 +6,7 @@ import { setRequestLocale, getTranslations } from "next-intl/server";
 import { Poppins, IBM_Plex_Sans_Arabic } from "next/font/google";
 import { routing } from "@/i18n/routing";
 import { SITE_URL } from "@/lib/site";
+import { LiveChat } from "@/components/livechat";
 import "../globals.css";
 
 const poppins = Poppins({
@@ -104,6 +105,7 @@ export default async function LocaleLayout({
     <html lang={locale} dir={dir} className={`${poppins.variable} ${arabic.variable}`}>
       <body>
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
+        <LiveChat />
       </body>
     </html>
   );
