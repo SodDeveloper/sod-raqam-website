@@ -38,6 +38,20 @@
  * _FULL_USER, _FULL_PASSWORD, SOD_EDUPLUS_DEMO_LITE_URL, _LITE_USER,
  * _LITE_PASSWORD (env wins). Missing creds -> "SOD will share access shortly."
  *
+ * Products (10 Dec 2026): a product registry ($PRODUCTS) replaces the single
+ * EduPlus flag. Selection order: normalised body "product" (lowercase, spaces /
+ * hyphens / underscores removed) against each product's aliases, then the
+ * request Origin, then fall back to Raqam (unchanged for existing sites).
+ * Registry: raqam, eduplus, expertmedico (tag "Expert Medico", source
+ * "Website - expertmedico.com") and sodinfotech (tag "SOD Infotech", source
+ * "Website - sodinfotech.ae"). Tag, source and team of the non-Raqam products
+ * can be overridden in config: "<key>": {"tag","source","team"}; optional
+ * "<key>": {"demo": {"url","username","password"}} makes the demo flow
+ * return a single "demo" login (Expert Medico). Contact forms from the new
+ * products are titled "Website enquiry: <Product> - name (company)"; Raqam and
+ * EduPlus keep "Website demo: ..." exactly as before. Demo requests are always
+ * titled "Website demo: ...".
+ *
  * Optional top-level config key "demo" (body "product" is ignored; only
  * demo.product, default "SOD Raqam", is trusted):
  *   "demo": {"product":"SOD Raqam","url":"https://erp.sodraqam.com",
@@ -54,6 +68,12 @@ $ALLOWED_ORIGINS = [
     'https://soddeveloper.github.io',
     'https://sodeduplus.com',
     'https://www.sodeduplus.com',
+    'https://expertmedico.com',
+    'https://www.expertmedico.com',
+    'https://sodinfotech.ae',
+    'https://www.sodinfotech.ae',
+    'https://sodinfotech.com',
+    'https://www.sodinfotech.com',
     'http://localhost:3000',
     'http://localhost:4173',
 ];
@@ -92,10 +112,51 @@ if (!is_array($d)) {
     out(400, ['error' => 'Invalid request.']);
 }
 
-$EDUPLUS_ORIGINS = ['https://sodeduplus.com', 'https://www.sodeduplus.com'];
+/**
+ * Product registry. 'aliases' are matched against the normalised body product.
+ * 'origins' select the product when the body has no known product. Raqam is the
+ * fallback for anything unknown (as before).
+ */
+$PRODUCTS = [
+    'raqam' => [
+        'name' => 'SOD Raqam', 'site' => 'sodraqam.com',
+        'aliases' => ['raqam', 'sodraqam'],
+        'origins' => ['https://sodraqam.com', 'https://www.sodraqam.com'],
+        'tag' => 'SOD Raqam', 'source' => 'Website - sodraqam.com', 'contact_title' => 'Website demo',
+    ],
+    'eduplus' => [
+        'name' => 'SOD EduPlus', 'site' => 'sodeduplus.com',
+        'aliases' => ['eduplus', 'sodeduplus'],
+        'origins' => ['https://sodeduplus.com', 'https://www.sodeduplus.com'],
+        'tag' => 'SOD EduPlus', 'source' => 'Website - sodeduplus.com', 'contact_title' => 'Website demo',
+    ],
+    'expertmedico' => [
+        'name' => 'Expert Medico', 'site' => 'expertmedico.com',
+        'aliases' => ['expertmedico', 'em'],
+        'origins' => ['https://expertmedico.com', 'https://www.expertmedico.com'],
+        'tag' => 'Expert Medico', 'source' => 'Website - expertmedico.com', 'contact_title' => 'Website enquiry',
+    ],
+    'sodinfotech' => [
+        'name' => 'SOD Infotech', 'site' => 'sodinfotech.ae',
+        'aliases' => ['sodinfotech', 'sodinfotechuae', 'sodinfotechae'],
+        'origins' => ['https://sodinfotech.ae', 'https://www.sodinfotech.ae', 'https://sodinfotech.com', 'https://www.sodinfotech.com'],
+        'tag' => 'SOD Infotech', 'source' => 'Website - sodinfotech.ae', 'contact_title' => 'Website enquiry',
+    ],
+];
 $productKey = strtolower(preg_replace('/[\s_-]+/', '', (string)($d['product'] ?? '')));
-$IS_EDUPLUS = in_array($productKey, ['eduplus', 'sodeduplus'], true)
-    || in_array($origin, $EDUPLUS_ORIGINS, true);
+$PKEY = null;
+if ($productKey !== '') {
+    foreach ($PRODUCTS as $k => $p) {
+        if (in_array($productKey, $p['aliases'], true)) { $PKEY = $k; break; }
+    }
+}
+if ($PKEY === null && $origin !== '') {
+    foreach ($PRODUCTS as $k => $p) {
+        if (in_array($origin, $p['origins'], true)) { $PKEY = $k; break; }
+    }
+}
+if ($PKEY === null) $PKEY = 'raqam';
+$IS_EDUPLUS = ($PKEY === 'eduplus');
 
 // Honeypot: a filled "website" field means a bot. Pretend success, store nothing.
 if (!empty($d['website'])) {
@@ -162,15 +223,15 @@ $TAG      = (string)($crm['tag'] ?? 'SOD Raqam');
 $SOURCE   = (string)($crm['source'] ?? 'Website - sodraqam.com');
 $TEAM     = (string)($crm['team'] ?? 'Sales');
 $TEST     = !empty($d['test']) || !empty($crm['test']);
-$SITE     = 'sodraqam.com';
-$PRODUCT_NAME = 'SOD Raqam';
-if ($IS_EDUPLUS) {
-    $edu = (isset($cfg['eduplus']) && is_array($cfg['eduplus'])) ? $cfg['eduplus'] : [];
-    $TAG  = (string)($edu['tag'] ?? 'SOD EduPlus');
-    $SOURCE = (string)($edu['source'] ?? 'Website - sodeduplus.com');
-    $TEAM = (string)($edu['team'] ?? $TEAM);
-    $SITE = 'sodeduplus.com';
-    $PRODUCT_NAME = 'SOD EduPlus';
+$SITE     = $PRODUCTS[$PKEY]['site'];
+$PRODUCT_NAME = $PRODUCTS[$PKEY]['name'];
+$PCFG     = [];
+if ($PKEY !== 'raqam') {
+    // Non-Raqam products: registry defaults, overridable from config "<key>".
+    $PCFG = (isset($cfg[$PKEY]) && is_array($cfg[$PKEY])) ? $cfg[$PKEY] : [];
+    $TAG    = (string)($PCFG['tag'] ?? $PRODUCTS[$PKEY]['tag']);
+    $SOURCE = (string)($PCFG['source'] ?? $PRODUCTS[$PKEY]['source']);
+    $TEAM   = (string)($PCFG['team'] ?? $TEAM);
 }
 
 /** EduPlus demo login for one edition: env overrides config; null if incomplete. */
@@ -237,6 +298,17 @@ if ($isDemo) {
         $demoKey = 'demos';
         $demos = array_filter(['full' => eduplus_demo($cfg, 'full'), 'lite' => eduplus_demo($cfg, 'lite')]);
         $demoPayload = $demos ?: null;
+    } elseif ($PKEY !== 'raqam') {
+        // Other products: own demo login from config "<key>.demo" only (never the Raqam one).
+        $PRODUCT = $PRODUCT_NAME;
+        $pd = (isset($PCFG['demo']) && is_array($PCFG['demo'])) ? $PCFG['demo'] : [];
+        $pu = isset($pd['username']) ? (string)$pd['username'] : '';
+        $pp = isset($pd['password']) ? (string)$pd['password'] : '';
+        $demoPayload = ($pu !== '' && $pp !== '') ? [
+            'url'      => (string)($pd['url'] ?? ''),
+            'username' => $pu,
+            'password' => $pp,
+        ] : null;
     }
 
     try {
@@ -354,7 +426,7 @@ try {
         . '</ul>'
         . ($message !== '' ? '<p>' . nl2br($esc($message)) . '</p>' : '');
 
-    $title = ($TEST ? '[TEST] ' : '') . 'Website demo: ' . $PRODUCT_NAME . ' – ' . $name
+    $title = ($TEST ? '[TEST] ' : '') . $PRODUCTS[$PKEY]['contact_title'] . ': ' . $PRODUCT_NAME . ' – ' . $name
         . ($company ? ' (' . $company . ')' : '');
 
     $vals = [
